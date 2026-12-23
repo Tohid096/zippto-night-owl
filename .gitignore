@@ -1,0 +1,6 @@
+__pycache__/
+.ipynb_checkpoints/
+.zcode-site/
+work/clean_delivered.csv
+work/clean_orders.csv
+work/cube.csv

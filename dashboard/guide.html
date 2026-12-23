@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zippto Night Owl — dashboard guide</title>
+<style>
+:root {
+  --ink: #334650; --accent: #3681a6; --night: #1d4f66; --day: #a9bfc9;
+  --neg: #b43a4e; --pos: #46875c; --muted: #6f7578; --grid: #e6ebef;
+  --canvas: #f2f4f7; --card: #ffffff; --border: #d8e0e5;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink);
+  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.62; }
+.wrap { max-width: min(920px, 92%); margin: 0 auto; padding: clamp(1.2rem, 3vw, 2.5rem) 0 4rem; }
+
+header.hero { background: var(--card); border-radius: 16px; padding: clamp(1.4rem, 4vw, 2.6rem);
+  border-top: 4px solid var(--accent); box-shadow: 0 2px 8px rgba(15,35,46,.08); }
+.kicker { font-size: clamp(.7rem, 1.8vw, .8rem); font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent); margin: 0 0 .6rem; }
+h1 { font-size: clamp(1.5rem, 5vw, 2.3rem); line-height: 1.2; margin: 0 0 .8rem; }
+.hero p { margin: 0; color: var(--muted); max-width: 640px; }
+.hero .back { display: inline-block; margin-top: 1.1rem; padding: .45rem .9rem;
+  border-radius: 9px; background: var(--accent); color: #fff; font-weight: 700;
+  text-decoration: none; font-size: .9rem; }
+
+h2 { font-size: clamp(1.05rem, 3vw, 1.3rem); margin: 2.4rem 0 .4rem;
+  padding-left: .6rem; border-left: 4px solid var(--accent); }
+section.card { background: var(--card); border-radius: 14px;
+  padding: clamp(1rem, 3vw, 1.6rem) clamp(1rem, 3.5vw, 1.8rem);
+  box-shadow: 0 1px 5px rgba(15,35,46,.07); margin-top: .8rem; }
+section.card p { margin: .4rem 0 .9rem; }
+section.card ul, section.card ol { margin: .4rem 0 .9rem; padding-left: 1.3rem; }
+li { margin: .35rem 0; }
+li::marker { color: var(--accent); font-weight: 700; }
+code, .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .85em; background: #eef2f4; border: 1px solid var(--grid);
+  border-radius: 6px; padding: .08em .4em; word-break: break-all; }
+
+table { border-collapse: collapse; width: 100%; margin: .6rem 0 .9rem; font-size: .92rem; }
+th { background: var(--ink); color: #fff; text-align: left; font-weight: 700;
+  padding: .5rem .6rem; }
+td { border: 1px solid var(--border); padding: .5rem .6rem; background: #fff; }
+tr:nth-child(even) td { background: #f7f9fa; }
+.tablewrap { overflow-x: auto; margin: .6rem 0 .9rem; }
+.tablewrap table { min-width: 560px; }
+
+.kpis { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+.kpi { background: var(--card); border-radius: 12px; border-top: 3px solid var(--accent);
+  box-shadow: 0 1px 5px rgba(15,35,46,.08); padding: .9rem 1rem; }
+.kpi b { display: block; font-size: 1.15rem; margin-top: .15rem; }
+.kpi span { font-size: .72rem; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--muted); }
+.kpi.neg b { color: var(--neg); } .kpi.pos b { color: var(--pos); }
+
+.step { display: flex; gap: .8rem; align-items: flex-start; margin: .7rem 0; }
+.step .n { flex: 0 0 auto; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 800; display: flex;
+  align-items: center; justify-content: center; font-size: .85rem; margin-top: .15rem; }
+.note { background: #eaf1f5; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0;
+  padding: .7rem 1rem; margin: .9rem 0; font-size: .93rem; }
+.note b { color: var(--night); }
+footer { margin-top: 2.6rem; color: var(--muted); font-size: .82rem; }
+@media (max-width: 640px) {
+  th, td { padding: .4rem .45rem; font-size: .84rem; }
+  .kpi b { font-size: 1.02rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Zippto Night Owl · India AI Open Round 2</p>
+  <h1>Dashboard guide — how to read it, use it and host it</h1>
+  <p>One page for everything about the Zippto Night Owl dashboard: what each
+  KPI means, how the slicers and drill-down work, how the numbers stay
+  consistent with the report, and the exact steps to put the live app and the
+  static twin online. Data: 16 weeks (3 Aug – 22 Nov 2026), 4 cities,
+  340,249 raw rows cleaned to 316,981 delivered orders, cross-checked 15/15
+  between the pandas pipeline and the DuckDB SQL layer.</p>
+  <a class="back" href="index.html">← Open the static dashboard</a>
+</header>
+
+<h2>1 · What the dashboard shows</h2>
+<section class="card">
+  <p>The dashboard tracks the midnight-to-4AM delivery pilot on six headline
+  KPIs, all recomputed live from your filter selection. The default view is
+  <b>since launch</b> (28 Sep – 22 Nov 2026); the full 16 weeks are in the
+  report and notebook.</p>
+  <div class="kpis">
+    <div class="kpi"><span>Delivered orders</span><b>316,981</b>16 weeks, after cleaning</div>
+    <div class="kpi"><span>Night share since launch</span><b>16.89%</b>29,343 of 173,726</div>
+    <div class="kpi neg"><span>CM / night order</span><b>−₹24.36</b>waived fee, incl. store-night cost</div>
+    <div class="kpi pos"><span>CM / day order</span><b>+₹94.88</b>same 8-week window</div>
+    <div class="kpi"><span>Free-delivery lift</span><b>+14.85%</b>night orders/user, p&lt;0.001</div>
+    <div class="kpi"><span>Night repeat rate</span><b>85.72%</b>of night customers order 2+ nights</div>
+  </div>
+  <div class="note"><b>The one-line verdict:</b> night demand is real and
+  operationally better than day (80.3% vs 66.6% on-time), but the fixed
+  ₹2,300-per-store-night cost over only 32.7 orders per store-night makes
+  every night order cash-negative at the waived fee. Keep the window, end the
+  blanket waiver, concentrate on Bengaluru + Mumbai — full argument in the
+  report and the one-page CFO memo.</div>
+</section>
+
+<h2>2 · How to use it</h2>
+<section class="card">
+  <ul>
+    <li><b>Slicers (left panel):</b> City, Hour band (all / night / day),
+    Week (9–16) and Experiment group. Every KPI card, chart and table follows
+    the selection — like Power BI's synchronized slicers. Clear a chip with
+    its × or reset everything with the button at the bottom of the panel.</li>
+    <li><b>KPI cards (top row):</b> Orders, GMV, AOV, Contribution per order
+    (red when negative), On-time % and Repeat rate for the current view. The
+    caption under the cards gives the view's total contribution.</li>
+    <li><b>Pages (tabs):</b>
+      <b>Overview</b> — band share donut, city × band orders, weekly trend
+      with a CM/order line, AOV by city, on-time gauges.
+      <b>Unit economics</b> — the contribution waterfall (net revenue → rider
+      → packaging → store-night cost → contribution), CM per order by city
+      and the detail table.
+      <b>Experiment</b> — free-delivery vs control KPIs, the randomisation
+      checks, the weekly novelty-decay combo chart and group comparisons.</li>
+    <li><b>Drill-down:</b> select exactly one city in the slicer and the page
+      shows that city's orders by hour of day (night hours 00–03 in dark
+      blue) plus its on-time % and AOV.</li>
+    <li><b>Ask the data:</b> a Q&amp;A panel at the bottom answers seven
+      business questions live from the filtered data — AOV of Mumbai night
+      orders, worst night-margin city, week-12 Gurugram totals, experiment
+      lift with its confidence interval, and more. Every figure is computed,
+      never generated, so it cannot hallucinate.</li>
+    <li><b>Charts are interactive:</b> hover for exact values, click legend
+      entries to toggle series (Plotly visuals in the live app; the static
+      twin renders the same views in plain SVG with the same filters).</li>
+  </ul>
+  <div class="note"><b>Definitions:</b> night = orders placed 00:00–03:59 IST
+  (hour of placement, converted to IST); day = 04:00–23:59; since launch =
+  on or after 28 Sep 2026 00:00 IST; on-time = delivered ≤ promised minutes;
+  repeat = customers with ≥2 orders in the current view.</div>
+</section>
+
+<h2>3 · How the numbers stay honest</h2>
+<section class="card">
+  <div class="tablewrap"><table>
+    <tr><th>Guarantee</th><th>How</th></tr>
+    <tr><td>One source of truth</td><td>Every number is computed by
+      <span class="path">scripts/pipeline.py</span> into
+      <span class="path">work/metrics.json</span>; the app and the report may
+      only read that registry (or the order-level cube it writes).</td></tr>
+    <tr><td>Two implementations</td><td>All 12 business questions are answered
+      twice — pandas and DuckDB SQL
+      (<span class="path">sql/queries.sql</span>) — with a 15-point numeric
+      cross-check that must pass before anything ships.</td></tr>
+    <tr><td>Cleaned data only</td><td>Test orders, duplicates (3,685 rows),
+      13 city spellings and the UTC/IST mix (102,224 legacy rows) are fixed
+      first; refunds are attached to their base order, never counted as
+      orders.</td></tr>
+    <tr><td>Margin build-up</td><td>Net revenue = 22% × (GMV − discount) +
+      delivery fee − 22% × refunds; then rider cost by hour, ₹7 packaging,
+      and the ₹2,300 store-night cost allocated per store-night (896
+      store-nights, none empty).</td></tr>
+  </table></div>
+</section>
+
+<h2>4 · How to host it</h2>
+<section class="card">
+  <p>There are two dashboards and both are free to host. The <b>live app</b>
+  (<span class="path">streamlit_app.py</span>) is the interactive Power
+  BI-style version — host it on Streamlit Community Cloud. The <b>static
+  twin</b> (<span class="path">dashboard/index.html</span>) is one
+  self-contained file — host it on GitHub Pages. Deploy both: the Streamlit
+  link is the primary submission URL, Pages is the fallback that can never
+  break.</p>
+
+  <h3 style="margin:1rem 0 .2rem">A · Live app — Streamlit Community Cloud (≈5 min)</h3>
+  <div class="step"><div class="n">1</div><div>Push this repo to a public
+    GitHub repository (this guide assumes it is named
+    <span class="path">zippto-night-owl</span>).</div></div>
+  <div class="step"><div class="n">2</div><div>Go to
+    <span class="path">share.streamlit.com</span>, sign in with GitHub,
+    “New app”, pick the repo, branch <b>main</b>, main file
+    <span class="path">streamlit_app.py</span>, Deploy.</div></div>
+  <div class="step"><div class="n">3</div><div>First build pulls
+    <span class="path">requirements.txt</span> (pandas, plotly, streamlit,
+    pyarrow…). The app reads <span class="path">work/dashboard_cube.parquet</span>
+    from the repo — no database, no secrets.</div></div>
+  <div class="step"><div class="n">4</div><div>Open
+    <span class="path">https://&lt;app-name&gt;.streamlit.app</span> in an
+    incognito window to confirm it loads with no login. If it asks for one:
+    app → Settings → make it public.</div></div>
+  <div class="note"><b>Local run:</b>
+    <code>pip install -r requirements.txt</code> then
+    <code>streamlit run streamlit_app.py</code> from the repo root.</div>
+
+  <h3 style="margin:1.2rem 0 .2rem">B · Static twin + this guide — GitHub Pages (≈2 min)</h3>
+  <div class="step"><div class="n">1</div><div>Repo → Settings → Pages →
+    Source: <b>Deploy from a branch</b>, branch <b>main</b>, folder
+    <b>/ (root)</b>, Save.</div></div>
+  <div class="step"><div class="n">2</div><div>After ~1 minute the site is
+    live: dashboard at
+    <span class="path">https://&lt;user&gt;.github.io/&lt;repo&gt;/dashboard/</span>,
+    this guide at
+    <span class="path">…/dashboard/guide.html</span>, and the report PDF at
+    <span class="path">…/report/zippto_night_owl_report.pdf</span>.</div></div>
+  <div class="step"><div class="n">3</div><div>Check all three URLs in an
+    incognito window before submitting — links lock once you submit.</div></div>
+</section>
+
+<footer>
+  Zippto Night Owl · Data Analyst (Gen AI) · Build · everything here is
+  computed from the committed dataset and registry; see the repo README for
+  the full layout and reproduction steps.
+</footer>
+
+</div>
+</body>
+</html>
