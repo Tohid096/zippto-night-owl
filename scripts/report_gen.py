@@ -121,17 +121,22 @@ html, body { margin: 0; padding: 0; width: 794px; height: 1123px;
 .title { position: absolute; top: 226px; font-family: 'Playfair Display', serif;
   font-weight: 900; font-size: 58px; line-height: 1.13; color: var(--c-text); max-width: 560px; }
 .title .night { color: var(--c-mid); }
-.summary { position: absolute; top: 560px; font-size: 15px; line-height: 1.65;
+.summary { position: absolute; top: 490px; font-size: 15px; line-height: 1.65;
   color: var(--c-muted); max-width: 470px; }
-.meta { position: absolute; top: 806px; font-size: 14px; line-height: 1.9; color: var(--c-text); }
+.meta { position: absolute; top: 792px; font-size: 14px; line-height: 1.9; color: var(--c-text); }
 .meta b { color: var(--c-mid); }
 .footer { position: absolute; bottom: 64px; left: 143px; right: 76px; font-size: 11px;
   letter-spacing: 2.5px; color: var(--c-muted); text-transform: uppercase; display: flex;
   justify-content: space-between; }
-.stat { position: absolute; right: 76px; top: 560px; width: 132px; }
+/* The stat sits BELOW the summary as a left-aligned flex row. It must not be
+   placed beside it: .stat is a child of .content (which already ends 76px from
+   the page edge), so right:76px resolved against .content pushed the block
+   ~77px further left than intended, straight onto the summary text. */
+.stat { position: absolute; top: 694px; left: 0; display: flex;
+  align-items: center; gap: 14px; border-left: 4px solid #92453e; padding-left: 16px; }
 .stat .v { font-size: 30px; font-weight: 900; color: var(--c-accent); }
 .stat .v.neg { color: #92453e; }
-.stat .l { font-size: 10.5px; color: var(--c-muted); margin-top: 2px; line-height: 1.4; }
+.stat .l { font-size: 11px; color: var(--c-muted); line-height: 1.5; max-width: 300px; }
 </style>
 </head>
 <body>
@@ -202,3 +207,35 @@ with open(OUT, 'wb') as f:
     writer.write(f)
 print('report written:', OUT, os.path.getsize(OUT), 'bytes,',
       len(PdfReader(OUT).pages), 'pages')
+
+# ---------------- QA gate: no text may overlap text on any page ----------------
+# Regression guard for the cover bug (stat block colliding with the summary).
+# Best-effort: skips silently if PyMuPDF is not installed.
+try:
+    import fitz
+except ImportError:
+    fitz = None
+if fitz:
+    bad = []
+    doc = fitz.open(OUT)
+    for pno, page in enumerate(doc, 1):
+        lines = []
+        for b in page.get_text('dict')['blocks']:
+            if b['type'] != 0:
+                continue
+            for ln in b['lines']:
+                txt = ''.join(s['text'] for s in ln['spans']).strip()
+                if txt:
+                    lines.append((fitz.Rect(ln['bbox']), txt))
+        for i in range(len(lines)):
+            for j in range(i + 1, len(lines)):
+                r1, r2 = lines[i][0], lines[j][0]
+                if r1.y1 - r2.y0 > 2.5 and r2.y1 - r1.y0 > 2.5:
+                    xov = min(r1.x1, r2.x1) - max(r1.x0, r2.x0)
+                    if xov > 2:
+                        bad.append((pno, lines[i][1][:34], lines[j][1][:34],
+                                    round(xov, 1)))
+    doc.close()
+    if bad:
+        raise SystemExit('TEXT OVERLAP DETECTED: ' + repr(bad[:6]))
+    print('overlap gate: clean (', len(PdfReader(OUT).pages), 'pages )')

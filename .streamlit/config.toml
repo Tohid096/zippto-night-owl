@@ -1,0 +1,12 @@
+# Zippto Night Owl dashboard theme.
+# Forces the LIGHT theme: Streamlit otherwise follows the visitor's OS/browser
+# dark-mode setting, which repainted every text element light while the app's
+# custom CSS kept a light background — unreadable. config.toml applies when the
+# app is started from the repo root (local `streamlit run` and Community Cloud);
+# streamlit_app.py also pins the same colors in CSS as a fallback.
+[theme]
+base = "light"
+primaryColor = "#3681a6"
+backgroundColor = "#f2f4f7"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#334650"

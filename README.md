@@ -21,18 +21,30 @@ concentrate capacity on Bengaluru + Mumbai, pause Hyderabad and Gurugram nights 
 |---|---|
 | **Report (public link target)** | [report/zippto_night_owl_report.pdf](report/zippto_night_owl_report.pdf) (13 pages, all sections M1–M7 + bonus) |
 | **CFO memo (1 page)** | [report/zippto_cfo_memo.pdf](report/zippto_cfo_memo.pdf) |
-| **Live dashboard (Streamlit)** | [streamlit_app.py](streamlit_app.py) — Power BI-style layout: KPI cards, slicer sidebar (city / hour band / week / experiment group), three report pages (Overview · Unit economics · Experiment) with 11 interactive Plotly visuals (band donut, weekly combo with CM/order line, on-time gauges, margin waterfall, novelty-decay combo), city→hour drill-down and an ask-the-data panel. Runs from the committed `work/dashboard_cube.parquet` (the same cube the pipeline writes), so numbers match the registry exactly. Deploy free on Streamlit Community Cloud (repo → New app → main file `streamlit_app.py`) or run locally with `streamlit run streamlit_app.py`. |
+| **Live dashboard (Streamlit)** | [streamlit_app.py](streamlit_app.py) — Power BI-style layout: KPI cards, slicer sidebar (city / hour band / week / experiment group), three report pages (Overview · Unit economics · Experiment) with 10 interactive Plotly visuals (band donut, weekly combo with CM/order line, combined on-time gauges, margin waterfall, novelty-decay combo) plus the city→hour drill-down bar chart and an ask-the-data panel. Charts resize with the sidebar and window; the light theme is pinned (`.streamlit/config.toml` + in-app CSS) so it never follows a dark OS setting. Runs from the committed `work/dashboard_cube.parquet` (the same cube the pipeline writes), so numbers match the registry exactly. Deploy free on Streamlit Community Cloud (repo → New app → main file `streamlit_app.py`) or run locally with `streamlit run streamlit_app.py`. |
 | **Static dashboard twin** | [dashboard/index.html](dashboard/index.html) — self-contained (one file, no build, works offline). Served via GitHub Pages: `https://<user>.github.io/zippto-night-owl/dashboard/` (enable Pages → main branch, `/root`). Every interactive element (city / hour band / week / experiment filters, city→hour drill-down, weekly-bar click, ask-the-data panel) is verified in a headless browser. |
 | **Dashboard guide (hosted)** | [dashboard/guide.html](dashboard/guide.html) — one responsive page: what every KPI means, how to use the slicers/pages/drill-down/ask-the-data, how the numbers stay honest, and step-by-step hosting for both the Streamlit app and the Pages twin. Live at `https://<user>.github.io/zippto-night-owl/dashboard/guide.html` once Pages is on; linked from the dashboard header. |
 | **SQL** | [sql/queries.sql](sql/queries.sql) — all 12 questions + margin layer in DuckDB SQL; [sql/run_sql.py](sql/run_sql.py) executes them and cross-checks every answer against the Python pipeline (`15/15 checks pass`). |
 | **Notebook** | [zippto_analysis.ipynb](zippto_analysis.ipynb) — executed end-to-end: cleaning, margin build-up, 12 answers, experiment, bonus. |
 | **Pipeline & registry** | [scripts/pipeline.py](scripts/pipeline.py) → `work/metrics.json` is the single source of truth every deliverable reads from. |
 
+### Viewing the PDFs on GitHub
+
+GitHub's built-in PDF viewer **renders pages lazily** — it draws only the
+pages near your scroll position and asks you to click "more pages" as you go.
+That is GitHub's viewer, not a problem with the files. To page through the
+whole document at once, any of these works:
+
+- open the raw file — `https://raw.githubusercontent.com/<user>/zippto-night-owl/main/report/zippto_night_owl_report.pdf` (your browser's own PDF viewer shows every page immediately);
+- or press **Download raw file** on the PDF's GitHub page;
+- or serve it from GitHub Pages (Pages → main branch, `/root`) at `https://<user>.github.io/zippto-night-owl/report/zippto_night_owl_report.pdf`.
+
 ## Repo layout
 
 ```
 ├── README.md                     this file
 ├── streamlit_app.py              live Streamlit dashboard (deploy target for the public link)
+├── .streamlit/config.toml        pins the light theme for the Streamlit app
 ├── zippto_analysis.ipynb         executed analysis notebook (all 12 answers reproduced)
 ├── data/                         dataset v1.1 (orders, customers, stores, riders, experiment, costs)
 ├── sql/

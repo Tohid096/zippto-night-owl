@@ -56,8 +56,27 @@ CUBE = load_cube()
 METRICS = load_metrics()
 
 # ------------------------------------------------------------- PBI chrome
+# Two theme guards:
+#   1) .streamlit/config.toml pins base="light" (used when the app is started
+#      from the repo root / on Community Cloud).
+#   2) The CSS below pins the same palette directly, covering the case where
+#      config.toml is not loaded (app started from another directory): with a
+#      dark OS setting Streamlit repaints text light while .stApp stays light —
+#      unreadable. color-scheme:light stops form controls going dark too.
 _CSS = """
-.stApp { background: #f2f4f7; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
+[data-testid="stHeader"] {
+  background: #f2f4f7 !important; color: #334650 !important;
+  color-scheme: light;
+}
+[data-testid="stSidebar"], [data-testid="stSidebarContent"] {
+  background: #ffffff !important; color: #334650 !important; color-scheme: light;
+}
+.stApp p, .stApp span, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3,
+.stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stCaptionContainer"] {
+  color: #334650;
+}
+.stApp [data-testid="stCaptionContainer"], .stApp small { color: #6f7578; }
 .block-container { padding-top: 1.0rem; padding-bottom: 2.5rem; max-width: 1480px; }
 
 div[data-testid="stMetric"], section[data-testid="stMetric"],
@@ -86,7 +105,7 @@ div[data-testid="stMetricValue"] { font-weight: 800; }
 }
 
 div[data-testid="stPlotlyChart"] {
-  background: #ffffff; border-radius: 12px; padding: 8px 6px 2px;
+  background: #ffffff; border-radius: 12px; padding: 10px 8px 8px;
   box-shadow: 0 1px 4px rgba(15,35,46,.07);
 }
 """
@@ -97,12 +116,43 @@ st.markdown(
 )
 
 
+def _headroom(fig):
+    """Pad the y-range so 'outside' bar labels are never clipped at the top.
+
+    Plotly autoranges bars to the bar tops only; the label text above them
+    overflows the range and got cut on several charts (hourly drill-down,
+    city × band orders, AOV, CM per order).
+    """
+    ys = []
+    for tr in fig.data:
+        if "outside" not in (getattr(tr, "textposition", None) or ""):
+            continue
+        yv = getattr(tr, "y", None)
+        if yv is None or isinstance(yv, str):
+            continue
+        try:                       # list / tuple / Series / ndarray
+            vals = list(yv)
+        except TypeError:
+            vals = [yv]
+        ys += [float(v) for v in vals
+               if v is not None and not isinstance(v, bool) and v == v]
+    if not ys:
+        return
+    lo, hi = min(min(ys), 0.0), max(max(ys), 0.0)
+    span = (hi - lo) or abs(hi) or 1.0
+    fig.update_yaxes(range=[lo - (0.06 * span if lo < 0 else 0), hi + 0.14 * span])
+
+
 def pbi(fig, height=340, legend_h=True):
     """Apply the shared Power BI visual style to a Plotly figure."""
     fig.update_layout(
         height=height,
-        margin=dict(l=8, r=8, t=12, b=6),
-        paper_bgcolor="rgba(0,0,0,0)",
+        autosize=True,
+        # room for the horizontal legend above the plot (t=12 clipped it);
+        # b=12 keeps x tick labels inside the card (b=6 spilled 4px)
+        margin=dict(l=12, r=14, t=46 if legend_h else 18, b=12),
+        # white (not transparent): stays readable if a dark theme ever leaks in
+        paper_bgcolor="#ffffff",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Arial, Helvetica, sans-serif", size=11.5, color=INK),
         showlegend=legend_h,
@@ -111,6 +161,7 @@ def pbi(fig, height=340, legend_h=True):
     )
     fig.update_xaxes(showgrid=False, linecolor="#c8d2d8", tickfont=dict(size=10.5))
     fig.update_yaxes(gridcolor=GRID, zerolinecolor="#c8d2d8", tickfont=dict(size=10.5))
+    _headroom(fig)
     return fig
 
 
@@ -118,7 +169,10 @@ def show(fig, height=340, legend_h=True):
     st.plotly_chart(
         pbi(fig, height, legend_h),
         width="stretch",
-        config={"displayModeBar": False},
+        # responsive wires a ResizeObserver: charts re-layout when the
+        # sidebar is collapsed/expanded, instead of staying at the old
+        # width and getting cut off
+        config={"displayModeBar": False, "responsive": True},
     )
 
 
@@ -270,14 +324,17 @@ with tabs[0]:
             labels=[b.capitalize() for b in share.index], values=share.values,
             hole=0.62, sort=False,
             marker=dict(colors=[NIGHT if b == "night" else DAY for b in share.index]),
-            textinfo="label+percent", textposition="outside",
+            # percent inside the ring, band names via the legend:
+            # "label+percent" outside overflowed this narrow card (text cut)
+            textinfo="percent", textposition="inside",
+            insidetextorientation="horizontal",
             hovertemplate="%{label}: %{value:,} orders (%{percent})<extra></extra>",
         ))
         fig.add_annotation(
             text=f"<b>{len(m):,}</b><br><span style='font-size:10px;color:"
                  f"{MUTED}'>orders</span>", showarrow=False, font=dict(size=15, color=INK),
         )
-        show(fig, height=250, legend_h=False)
+        show(fig, height=250)
     with cB:
         vt("Orders by city × hour band")
         oc = m.groupby(["city_std", "band"]).size().unstack(fill_value=0)
@@ -337,28 +394,33 @@ with tabs[0]:
         show(fig, height=260)
     with cD:
         vt("On-time % — night vs day")
-        g1, g2 = st.columns(2)
-        for col_, band, colr in ((g1, "night", NIGHT), (g2, "day", ACCENT)):
-            with col_:
-                val = ontime(m[m.band == band]) if (m.band == band).any() else None
-                fig = go.Figure(go.Indicator(
-                    mode="gauge+number" if val is not None else "number",
-                    value=val if val is not None else 0,
-                    number={"suffix": "%" if val is not None else "",
-                            "valueformat": ".1f" if val is not None else "",
-                            "font": {"color": INK, "size": 20}},
-                    title={"text": band.capitalize(),
-                           "font": {"size": 11, "color": MUTED}},
-                    gauge=dict(
-                        axis=dict(range=[0, 100], tickfont=dict(size=8)),
-                        bar=dict(color=colr, thickness=0.34),
-                        bgcolor="rgba(0,0,0,0)",
-                        steps=[dict(range=[0, 60], color="#f1dedd"),
-                               dict(range=[60, 75], color="#eee4cd"),
-                               dict(range=[75, 100], color="#dfe9e2")],
-                    ) if val is not None else None,
-                ))
-                show(fig, height=170, legend_h=False)
+        # one chart with two gauge domains: two charts in ~116px sub-columns
+        # overflowed their containers (plotly svg 150px vs column 116px) and
+        # were clipped
+        fig = go.Figure()
+        for i, (band, colr) in enumerate((("night", NIGHT), ("day", ACCENT))):
+            sub = m[m.band == band]
+            if not len(sub):
+                continue
+            fig.add_trace(go.Indicator(
+                mode="gauge+number",
+                value=ontime(sub),
+                number={"suffix": "%", "valueformat": ".1f",
+                        "font": {"color": INK, "size": 18}},
+                title={"text": band.capitalize(),
+                       "font": {"size": 11, "color": MUTED}},
+                domain={"x": [0.02 + 0.5 * i, 0.48 + 0.5 * i], "y": [0, 1]},
+                gauge=dict(
+                    axis=dict(range=[0, 100], tickfont=dict(size=8)),
+                    bar=dict(color=colr, thickness=0.34),
+                    bgcolor="rgba(0,0,0,0)",
+                    steps=[dict(range=[0, 60], color="#f1dedd"),
+                           dict(range=[60, 75], color="#eee4cd"),
+                           dict(range=[75, 100], color="#dfe9e2")],
+                ),
+            ))
+        if len(fig.data):
+            show(fig, height=210, legend_h=False)
 
 with tabs[1]:
     # ---- margin waterfall for the current view
